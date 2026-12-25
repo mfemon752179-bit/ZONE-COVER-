@@ -5,7 +5,8 @@ button{background:#101C35;color:#fff;border-color:#C9A25A}section{background:#ff
 .grid section{margin:0}.grid img,.ph{width:100%;aspect-ratio:3/4;object-fit:cover;background:#e8eaee;border-radius:6px;display:grid;place-items:center;font-size:40px}
 nav{position:fixed;bottom:0;left:0;right:0;display:none;background:#fff;box-shadow:0 -4px 14px #0003}nav button{background:none;color:#17191D;border:0;margin:0;font-size:12px;padding:8px 0}nav .act{color:#101C35;font-weight:700;border-top:3px solid #C9A25A}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #ccc;padding:5px;text-align:right}
-#print{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@media print{body{background:#fff;padding:0}body>*{display:none!important}#print{display:block!important}.slip{border:2px dashed #000;padding:12px;margin-bottom:10px;break-inside:avoid;max-width:100mm}}</style></head><body>
+#print{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@media print{body{background:#fff;padding:0}body>*{display:none!important}#print{display:block!important}.slip{border:2px dashed #000;padding:12px;margin-bottom:10px;break-inside:avoid;max-width:100mm}}#slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.slot img,.slot .ph{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px}.slot button{padding:5px;font-size:12px;margin:2px 0}
+</style></head><body>
 <header>ZONE COVER · Admin</header><div id="login"></div><div id="v"></div><nav></nav><div id="print"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script>
 const sb=supabase.createClient("https://sdivpzyowgisjrjavlnp.supabase.co","sb_publishable_kfR0ZErDCknihu_CYIPRlQ_O_RZR2SN");
@@ -52,15 +53,22 @@ V.onclick=e=>{const b=e.target.closest("[data-new],[data-list],[data-e]");if(!b)
 if("list" in b.dataset)return print(`<h2>ZONE COVER Stock · ${day(Date.now())}</h2><table><tr><th>Product</th><th>Cost</th><th>Sales</th><th>Stock</th></tr>${list.map(p=>`<tr><td>${esc(p.name_bn)}</td><td>${buy(p.id)??"-"}</td><td>${p.sale_price||p.price}</td><td>${stock(p)}</td></tr>`).join("")}</table>`);
 const p=list.find(p=>p.id==b.dataset.e);edit(p,p&&buy(p.id))}}
 function edit(p,cost){const f=(id,label,val,type="text")=>`<label>${label}<input id="${id}" type="${type}" value="${esc(val)}"></label>`;V.onchange=null;
-V.innerHTML=`<section>${p?img(p).replace("<img ",'<img style="max-width:180px" '):""}${f("bn","Name (Bangla)",p?.name_bn)}${f("en","Name (English)",p?.name_en)}<label>Type<select id="cat">${[["tee","T-Shirt"],["shirt","Shirt"],["pant","Pant"],["hoodie","Hoodie"]].map(([k,x])=>`<option value="${k}" ${p?.category==k?"selected":""}>${x}</option>`).join("")}</select></label>${f("bp","Buy price (hidden from customers)",cost,"number")}${f("pr","Sell price",p?.price,"number")}${f("sp","Offer price (optional)",p?.sale_price,"number")}<label>Photo<input id="img" type="file" accept="image/*"></label>
+V.innerHTML=`<section><b>Photos (up to 5). Tap a box to add or change.</b><div id="slots"></div><input id="img" type="file" accept="image/*" multiple hidden>${f("bn","Name (Bangla)",p?.name_bn)}${f("en","Name (English)",p?.name_en)}<label>Type<select id="cat">${[["tee","T-Shirt"],["shirt","Shirt"],["pant","Pant"],["hoodie","Hoodie"]].map(([k,x])=>`<option value="${k}" ${p?.category==k?"selected":""}>${x}</option>`).join("")}</select></label>${f("bp","Buy price (hidden from customers)",cost,"number")}${f("pr","Sell price",p?.price,"number")}${f("sp","Offer price (optional)",p?.sale_price,"number")}
 ${p?p.product_variants.map(v=>f("s"+v.id,esc(v.size)+" "+esc(v.color)+" Stock",v.stock,"number")).join(""):f("sz","Size","M,L,XL,XXL")+f("cl","Colour","Navy,Black")+f("qt","Stock per size and colour","","number")}
 <label><input id="pub" type="checkbox" style="width:auto" ${!p||p.published?"checked":""}> Show in shop</label><button id="save">Save</button><button id="back">Back</button></section>`;scrollTo(0,0);V.onclick=null;
+const pics=(p?.images?.length?p.images:p?.image?[p.image]:[]).map(path=>({path}));let slot=0;
+const url=x=>x.file?x.url:sb.storage.from("media").getPublicUrl(x.path).data.publicUrl;
+const slots=()=>{$("#slots").innerHTML=[0,1,2,3,4].map(n=>pics[n]?`<div class="slot"><img data-pick="${n}" src="${url(pics[n])}">${n?`<button data-main="${n}">★ Main</button>`:"<b>Main photo</b>"}<button data-del="${n}">✕ Remove</button></div>`:`<div class="slot"><div class="ph" data-pick="${n}">＋</div></div>`).join("")};
+$("#slots").onclick=e=>{const d=e.target.dataset;if(d.pick!==undefined){slot=Math.min(+d.pick,pics.length);$("#img").click()}if(d.del!==undefined){pics.splice(+d.del,1);slots()}if(d.main!==undefined){pics.unshift(...pics.splice(+d.main,1));slots()}};
+$("#img").onchange=e=>{[...e.target.files].forEach((file,k)=>{if(slot+k<5)pics[slot+k]={file,url:URL.createObjectURL(file)}});e.target.value="";slots()};
+slots();
 $("#back").onclick=()=>go("products");
-$("#save").onclick=async()=>{const val=i=>$("#"+i).value.trim(),file=$("#img").files[0],split=i=>[...new Set(val(i).split(",").map(x=>x.trim()).filter(Boolean))];
+$("#save").onclick=async()=>{const val=i=>$("#"+i).value.trim(),split=i=>[...new Set(val(i).split(",").map(x=>x.trim()).filter(Boolean))];
 if(!val("bn")||!val("en")||!(+val("pr")>0)||(+val("sp")&&+val("sp")>=+val("pr")))return alert("Check the name and price (offer price must be lower)");
-if(!p&&(!split("sz").length||!split("cl").length||!val("qt")||!file))return alert("Add size, colour, stock and photo");
+if(!p&&(!split("sz").length||!split("cl").length||!val("qt")||!pics.length))return alert("Add size, colour, stock and photo");
 $("#save").disabled=true;const u={name_bn:val("bn"),name_en:val("en"),category:val("cat"),price:+val("pr"),sale_price:+val("sp")||null,published:$("#pub").checked};
-if(file){u.image=Date.now()+".jpg";check(await sb.storage.from("media").upload(u.image,await shrink(file),{contentType:"image/jpeg"}))}
+try{for(const x of pics)if(x.file){const path=Date.now()+"-"+Math.random().toString(36).slice(2,7)+".jpg";check(await sb.storage.from("media").upload(path,await shrink(x.file),{contentType:"image/jpeg"}));x.path=path;delete x.file}}catch(err){$("#save").disabled=false;return alert("Photo upload failed. Check internet and try again.")}
+u.images=pics.map(x=>x.path);u.image=u.images[0]||null;
 let id=p?.id;if(p)check(await sb.from("products").update(u).eq("id",id));else{id=check(await sb.from("products").insert({...u,color:"Navy"}).select().single()).id;check(await sb.from("product_variants").insert(split("sz").flatMap(size=>split("cl").map(color=>({product_id:id,size,color,stock:+val("qt")})))))}
 if(val("bp")!=="")check(await sb.from("product_costs").upsert({product_id:id,buy_price:+val("bp")}));
 for(const v of p?.product_variants||[])if(+val("s"+v.id)!=v.stock)check(await sb.from("product_variants").update({stock:+val("s"+v.id)}).eq("id",v.id));go("products")}}
