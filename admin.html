@@ -31,8 +31,14 @@ let orders=[],filter="all",tab="products";
 const TABS={products:"👕<br>Product",orders:"🧾<br>Orders",delivery:"🛵<br>Delivery",money:"📊<br>Accounts",account:"👤<br>Account"};
 function login(m=""){$("nav").style.display="none";V.innerHTML="";$("#login").innerHTML=`<section><input id="u" type="tel" placeholder="Mobile 01XXXXXXXXX"><input id="p" type="password" placeholder="Password"><button id="go">Log in</button><p>${m}</p></section>`;
 $("#go").onclick=async()=>{const r=await sb.auth.signInWithPassword({email:$("#u").value.trim().replace(/^\+88/,"")+"@phone.zonecover.invalid",password:$("#p").value});r.error?login("Wrong number or password"):start()}}
-async function start(){const{data}=await sb.auth.getSession();if(!data.session)return login();
-if(!(await sb.rpc("is_admin")).data){await sb.auth.signOut();return login("This account is not an admin")}
+const fn=async body=>{const{data,error}=await sb.functions.invoke("admin-approve",{body});if(!error)return data;const j=await error.context?.json?.().catch(()=>null);return{error:j?.error||"Check your internet and try again"}};
+function approveScreen(){const[s,t]=location.hash.slice(4).split(".");$("nav").style.display="none";V.innerHTML="";$("#login").innerHTML=`<section><h3>Approve this admin login?</h3><p>Only approve if you know the number in the email.</p><button id="yes">✅ Approve</button><p id="msg"></p></section>`;
+$("#yes").onclick=async()=>{$("#yes").disabled=true;const r=await fn({action:"approve",s,t});history.replaceState(null,"",location.pathname);$("#msg").textContent=r.error||"Approved. That person can now press Continue."}}
+function waiting(){$("nav").style.display="none";V.innerHTML="";$("#login").innerHTML=`<section><h3>🔒 Waiting for owner approval</h3><p id="msg">Sending email to the owner…</p><button id="cont">Continue (after approval)</button><button id="re">Send email again</button><button id="lo">Log out</button></section>`;
+const send=async()=>{const r=await fn({action:"request"});$("#msg").textContent=r.error||"Email sent to the owner. Wait for approval."};
+$("#cont").onclick=()=>start();$("#re").onclick=send;$("#lo").onclick=async()=>{await sb.auth.signOut();login()};send()}
+async function start(){if(location.hash.startsWith("#ok="))return approveScreen();const{data}=await sb.auth.getSession();if(!data.session)return login();
+const state=(await sb.rpc("session_state")).data;if(state=="wait")return waiting();if(state!="ok"){await sb.auth.signOut();return login("This account is not an admin")}
 $("#login").innerHTML="";const n=$("nav");n.style.display="flex";n.innerHTML=Object.entries(TABS).map(([k,x])=>`<button data-t="${k}">${x}</button>`).join("");
 n.onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.t)};go(tab)}
 function go(t){tab=t;V.onclick=V.onchange=null;V.innerHTML="Loading…";document.querySelectorAll("nav button").forEach(b=>b.className=b.dataset.t==t?"act":"");({products,orders:showOrders,delivery:showOrders,money,account})[t]();scrollTo(0,0)}
@@ -88,11 +94,13 @@ V.onchange=()=>{from=$("#a").value;to=$("#b").value;only=$("#o").checked;draw()}
 async function account(){const s=check(await sb.from("shop_settings").select().single());if(tab!="account")return;
 V.innerHTML=`<section><b>Payment numbers (shown at checkout)</b><textarea id="pi" rows="4">${esc(s.pay_info)}</textarea><button id="sv">Save</button></section><section><b>Change password</b><input id="n1" type="password" placeholder="New (12+ characters)"><input id="n2" type="password" placeholder="Repeat"><button id="np">Change</button></section><section><a href="/" target="_blank">🛍️ View shop</a><button id="out">Log out</button></section><div id="team"></div>`;
 sb.rpc("is_super").then(async r=>{if(!r.data||tab!="account")return;const l=check(await sb.rpc("list_admins"));
-$("#team").innerHTML=`<section><b>👥 Admin team</b>${l.map(x=>`<div class="row" style="align-items:center"><span style="flex:1">${esc(x.phone)} · ${x.role=="super_admin"?"⭐ Super admin":"Admin"}</span>${x.role=="super_admin"?"":`<button class="danger" style="width:auto" data-rm="${esc(x.phone)}">Remove</button>`}</div>`).join("")}<input id="an" type="tel" placeholder="Mobile of new admin 01XXXXXXXXX"><button id="add">➕ Add admin (max 3)</button><small>They must first create an account in the shop.</small></section>`;
+$("#team").innerHTML=`<section><b>👥 Admin team</b>${l.map(x=>`<div class="row" style="align-items:center"><span style="flex:1">${esc(x.phone)} · ${x.role=="super_admin"?"⭐ Super admin":"Admin"}</span>${x.role=="super_admin"?"":`<button class="danger" style="width:auto" data-rm="${esc(x.phone)}">Remove</button>`}</div>`).join("")}<input id="an" type="tel" placeholder="Mobile of new admin 01XXXXXXXXX"><button id="add">➕ Add admin (max 3)</button><small>They must first create an account in the shop.</small></section><section><b>🔒 Email approval for every login</b><br><small>Sends a test email to emontiktokr@gmail.com. It switches on after you press Approve in that email.</small><button id="lock">Send test email / turn on</button></section>`;
+$("#lock").onclick=async()=>{const r=await fn({action:"request"});alert(r.error||(r.already?"Email approval is already on":"Email sent. Open it and press Approve."))};
 const set=async(p,on)=>{if(!confirm((on?"Give admin access to ":"Remove admin ")+p+"?"))return;check(await sb.rpc("set_admin",{p_phone:p,p_on:on}));go("account")};
 $("#add").onclick=()=>set($("#an").value.trim(),true);$("#team").onclick=e=>{if(e.target.dataset.rm)set(e.target.dataset.rm,false)}});
 $("#sv").onclick=async()=>{check(await sb.from("shop_settings").update({pay_info:$("#pi").value}).eq("id",true));alert("Saved")};
 $("#np").onclick=async()=>{const a=$("#n1").value;if(a.length<12||a!=$("#n2").value)return alert("At least 12 characters, same in both boxes");check(await sb.auth.updateUser({password:a}));await sb.auth.signOut({scope:"others"});alert("Password changed")};
 $("#out").onclick=async()=>{await sb.auth.signOut();login()}}
+window.onhashchange=()=>start();
 start();
 </script></body></html>
