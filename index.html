@@ -146,8 +146,18 @@ $("#ok").onclick=async()=>{const phone=$("#u").value.trim().replace(/^\+88/,""),
 if(!/^01[3-9]\d{8}$/.test(phone)||password.length<8||(r&&password!=$("#pw2").value))return err.textContent=t("match");
 if(r){const{error}=await sb.functions.invoke("signup",{body:{phone,password}});if(error){const j=await error.context?.json?.().catch(()=>null);return err.textContent=t(j?.error=="email_exists"?"taken":"fail")}}
 const{data,error}=await sb.auth.signInWithPassword({email:phone+"@phone.zonecover.invalid",password});
-if(error)return err.textContent=t("fail");user=data.user;d.close();syncFav()}}
-d.insertAdjacentHTML("beforeend",policy());openPage()}
+if(error)return err.textContent=t("fail");user=data.user;const em=$("#rem")?.value.trim();if(em)await sb.rpc("set_my_email",{p_email:em});d.close();syncFav()}}
+await extras(mode);d.insertAdjacentHTML("beforeend",policy());openPage()}
+async function extras(mode){if(!user){if(mode=="reg")$("#err").insertAdjacentHTML("beforebegin",`<input id="rem" type="email" placeholder="${B("জিমেইল (পাসওয়ার্ড ভুলে গেলে লাগবে)","Gmail (needed if you forget your password)")}">`);
+else{$("#err").insertAdjacentHTML("afterend",`<button type="button" id="fp">${B("পাসওয়ার্ড ভুলে গেছেন?","Forgot password?")}</button>`);$("#fp").onclick=forgot}return}
+const{data}=await sb.from("profiles").select("email").eq("id",user.id).maybeSingle();if(!user||$("#me")||!$("#out"))return;
+$("#out").insertAdjacentHTML("beforebegin",`<p>${B("পাসওয়ার্ড ফিরে পাওয়ার জিমেইল","Recovery Gmail")}</p><input id="me" type="email"><button type="button" id="ms">${B("ইমেইল সেভ করুন","Save email")}</button>`);$("#me").value=data?.email||"";
+$("#ms").onclick=async()=>{const{error}=await sb.rpc("set_my_email",{p_email:$("#me").value.trim()});alert(error?t("fail"):B("সেভ হয়েছে","Saved"))}}
+function forgot(){tab="acc";page=forgot;d.innerHTML=`<h3>${B("নতুন পাসওয়ার্ড","Reset password")}</h3><input id="fph" type="tel" placeholder="${t("phone")}"><input id="fem" type="email" placeholder="${B("অ্যাকাউন্টে দেওয়া জিমেইল","Gmail saved on your account")}"><button class="go" id="fsend">${B("কোড পাঠান","Send code")}</button><input id="fcode" inputmode="numeric" placeholder="${B("৬ সংখ্যার কোড","6-digit code")}"><input id="fpw" type="password" placeholder="${t("pw")}"><input id="fpw2" type="password" placeholder="${t("pw2")}"><button class="go" id="fok">${B("পাসওয়ার্ড বদলান","Change password")}</button><p id="ferr" role="alert"></p><button class="go" id="fback">${t("login")}</button>`;
+const msg=x=>$("#ferr").textContent=x,phone=()=>$("#fph").value.trim().replace(/^\+88/,""),call=async body=>{const{error}=await sb.functions.invoke("reset-password",{body});if(!error)return true;const j=await error.context?.json?.().catch(()=>null);msg(j?.error||t("fail"));return false};
+$("#fsend").onclick=async()=>{if(await call({action:"request",phone:phone(),email:$("#fem").value.trim()}))msg(B("নম্বর ও জিমেইল মিললে কোড পাঠানো হয়েছে। Spam ফোল্ডারও দেখুন।","If the number and Gmail match, a code was sent. Check Spam too."))};
+$("#fok").onclick=async()=>{const password=$("#fpw").value;if(password.length<8||password!=$("#fpw2").value)return msg(t("match"));if(await call({action:"confirm",phone:phone(),code:$("#fcode").value,password}))msg(B("পাসওয়ার্ড বদলেছে। এখন লগইন করুন।","Password changed. Log in now."))};
+$("#fback").onclick=()=>account();openPage()}
 async function load(){const{data,error}=await sb.from("products").select("*,product_variants(id,size,color,stock)").eq("published",true).order("id");
 if(error)return $("#grid").textContent=t("fail");
 P=data.map(p=>[p.category,p.name_bn,p.name_en,+p.price,+p.sale_price||0,p.color,p.id,p.product_variants,p.image,p.images||[]]);draw()}
