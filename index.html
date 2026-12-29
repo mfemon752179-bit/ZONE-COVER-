@@ -50,7 +50,7 @@ dialog[open]{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scroll
 .main .pic{display:block;overflow:hidden}.main .pic img{height:100%!important;width:100%}
 .gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;background:#eceef1;border-radius:10px;scrollbar-width:none}.gal img{flex:0 0 100%;width:100%;height:55vh;object-fit:contain;scroll-snap-align:start}
 .thumbs{display:flex;gap:8px;margin-top:8px;overflow-x:auto}.thumbs img{width:62px;height:76px;object-fit:cover;border-radius:6px;border:2px solid var(--line)}.thumbs img.sel{border-color:var(--gold)}
-@media print{body *{visibility:hidden}#gslip,#gslip *{visibility:visible}#gslip{position:absolute;left:0;top:0;width:100%;color:#000}dialog{position:static!important;overflow:visible!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+#pslip{display:none}@media print{html,body{background:#fff!important;padding:0!important;margin:0!important}body>*:not(#pslip){display:none!important}#pslip{display:block!important;background:#fff;color:#000;padding:8px;font-size:15px}#pslip *{color:#000!important}#pslip img{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .auth{max-width:420px;margin:14px auto}.ahead{background:linear-gradient(135deg,#101C35,#24407a);color:#fff;border-radius:18px;padding:22px;text-align:center;border-bottom:4px solid var(--gold)}.ahead b{display:block;font:700 26px Jost,sans-serif;letter-spacing:3px}.ahead i{font-style:normal;color:var(--gold)}
 .tabs{display:flex;margin:14px 0;background:#8883;border-radius:30px;padding:4px}.tabs button{flex:1;border:0;background:none;border-radius:30px;font-weight:700}.tabs .on{background:#101C35;color:#fff}
 .auth label{display:block;margin-top:10px;font-weight:600}.auth input{border-radius:12px;padding:12px}.auth .go{border-radius:30px;font-weight:700}.auth .link{border:0;background:none;width:100%;margin-top:6px;text-decoration:underline}
@@ -135,7 +135,7 @@ return `<div class="gal" onscroll="galmark(this)">${l.map(x=>`<img alt="${nm(p)}
 function galgo(n){const g=d.querySelector(".gal");g.scrollTo({left:n*g.clientWidth,behavior:"smooth"})}
 function galmark(g){const n=Math.round(g.scrollLeft/g.clientWidth);d.querySelectorAll(".thumbs img").forEach((t,i)=>t.classList.toggle("sel",i==n))}
 function product(i){tab="home";page=()=>product(i);d.dataset.view="";const p=P[i];const rel=P.map((q,k)=>k).filter(k=>k!=i).sort((x,y)=>(P[y][0]==p[0])-(P[x][0]==p[0]));
-d.innerHTML=`<div class="top"><button type="button" onclick="d.close()">← ${L=="bn"?"ফিরে যান":"Back"}</button>${heart(p[6])}</div>${gallery(p)}<h2>${nm(p)}</h2>${price(p)}
+d.innerHTML=`<div class="top"><button type="button" onclick="d.close()">← ${L=="bn"?"ফিরে যান":"Back"}</button>${heart(p[6])}</div>${gallery(p)}<h2>${nm(p)}</h2><small style="color:var(--sub)">${B("পণ্য কোড","Product code")}: ${esc(p[10])}</small><br>${price(p)}
 <label>${t("size")}<select id="sz">${opt([...new Set(p[7].map(x=>x.size))])}</select></label><label>${t("color")}<select id="cl">${`<option value="">—</option>`+[...new Set(p[7].map(x=>x.color))].map(c=>`<option value="${c}">${col(c)}</option>`).join("")}</select></label><label>${t("qty")}<input id="n" type="number" min="1" max="20" value="1"></label><p id="err" role="alert"></p><button class="go" id="add">${t("add")}</button><h3>${L=="bn"?"আরও পণ্য":"More products"}</h3><div class="rel">${rel.map(k=>card(P[k],k)).join("")}</div>`;
 $("#add").onclick=()=>{const s=$("#sz").value,c=$("#cl").value,n=Math.floor(+$("#n").value);if(!s||!c||!(n>=1&&n<=20))return $("#err").textContent=t("pick");const v=p[7].find(x=>x.size==s&&x.color==c);if(!v||v.stock<n)return $("#err").textContent=t("fail");cart.push({i,s,c,n,v:v.id});d.close();draw()};openPage();d.scrollTop=0}
 function showCart(){tab="cartBtn";page=showCart;const sum=cart.reduce((a,c)=>a+pr(P[c.i])*c.n,0);
@@ -196,7 +196,7 @@ const policy=()=>`<div class="policy"><h3>${L=="bn"?"আমাদের নী�
 async function account(mode="login"){tab="acc";page=()=>account(mode);
 if(user){const{data,error}=await sb.from("orders").select("order_no,status,total,created_at,order_items(product_name,size,color,qty,product_variants(products(name_bn,name_en)))").eq("user_id",user.id).order("created_at",{ascending:false});
 d.innerHTML=`<h3>${t("mine")}</h3>`+(error?t("fail"):data.length?data.map(o=>`<p><b>${o.order_no}</b> <br><b>${B("অবস্থা","Status")}:</b> ${track(o.status)}<br><b>${B("মোট","Total")}:</b> ${tk(o.total)}<br>${new Date(o.created_at).toLocaleDateString()}<br>${o.order_items.map(x=>`${x.product_variants?.products?.[L=="bn"?"name_bn":"name_en"]||x.product_name}, ${x.size}, ${x.color} × ${x.qty}`).join("<br>")}</p>`).join(""):t("none"))+`<button class="go" id="out">${t("logout")}</button>${shut()}`;
-$("#out").onclick=async()=>{await sb.auth.signOut();user=null;cart=[];favs=[];keep();d.close();draw()}}
+$("#out").onclick=async()=>{await sb.auth.signOut({scope:"local"});user=null;cart=[];favs=[];keep();d.close();draw()}}
 else authView(mode);
 await extras(mode);openPage()}
 async function extras(mode){if(!user)return;
@@ -209,9 +209,10 @@ $("#fsend").onclick=async()=>{if(await call({action:"request",phone:phone(),emai
 $("#fok").onclick=async()=>{const password=$("#fpw").value;if(password.length<8||password!=$("#fpw2").value)return msg(t("match"));if(await call({action:"confirm",phone:phone(),code:$("#fcode").value,password}))msg(B("পাসওয়ার্ড বদলেছে। এখন লগইন করুন।","Password changed. Log in now."))};
 $("#fback").onclick=()=>account();openPage()}
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+function printSlip(){let x=$("#pslip");if(!x){x=document.createElement("div");x.id="pslip";document.body.append(x)}x.innerHTML=$("#gslip").innerHTML;setTimeout(()=>window.print(),200)}
 function guestSlip(g,lines,i){const link=location.origin+"/#track="+g.token;tab="cartBtn";page=()=>guestSlip(g,lines,i);
 d.innerHTML=`<div id="gslip"><center><img src="${$("footer img").src}" style="width:200px;background:#000"><br><b>MEN &amp; GENTS COLLECTION</b><br>zonecovershop@gmail.com</center><h3>${esc(g.order_no)}</h3>${new Date().toLocaleDateString()}<br>${esc(i.name)}<br>${esc(i.phone)}<br>${esc(i.addr)}<hr>${lines.map(l=>`<p>${l.name} · ${l.s} · ${l.c} × ${l.n} = ${tk(l.sum)}</p>`).join("")}<hr>${B("ডেলিভারি চার্জ","Delivery charge")}: ${tk(g.fee)}<h3>${t("total")}: ${tk(g.total)}</h3>${i.method=="cod"?t("cod"):i.method+" · "+B("যাচাই বাকি","awaiting verification")}<p style="word-break:break-all">${B("অর্ডার ট্র্যাক করুন","Track your order")}:<br><a href="${link}">${link}</a></p></div>
-<p><b>${B("এই স্লিপ সেভ করুন বা স্ক্রিনশট নিন। অর্ডারের অবস্থা জানতে WhatsApp করুন।","Save this slip or take a screenshot. Message us on WhatsApp for your order status.")}</b></p><button class="go" onclick="window.print()">🖨️ ${B("স্লিপ সেভ / প্রিন্ট","Save / print slip")}</button><a class="go" style="display:block;text-align:center;border-radius:4px;text-decoration:none" target="_blank" href="https://wa.me/${SHOP_WHATSAPP}?text=${encodeURIComponent("ZONE COVER order "+g.order_no+" status? "+link)}">WhatsApp</a>${shut()}`;openPage()}
+<p><b>${B("এই স্লিপ সেভ করুন বা স্ক্রিনশট নিন। অর্ডারের অবস্থা জানতে WhatsApp করুন।","Save this slip or take a screenshot. Message us on WhatsApp for your order status.")}</b></p><button class="go" onclick="printSlip()">🖨️ ${B("স্লিপ সেভ / প্রিন্ট","Save / print slip")}</button><a class="go" style="display:block;text-align:center;border-radius:4px;text-decoration:none" target="_blank" href="https://wa.me/${SHOP_WHATSAPP}?text=${encodeURIComponent("ZONE COVER order "+g.order_no+" status? "+link)}">WhatsApp</a>${shut()}`;openPage()}
 async function trackView(){const m=location.hash.match(/^#track=([0-9a-f-]{36})$/i);if(!m)return;tab="acc";page=trackView;
 const{data:o}=await sb.rpc("track_order",{p_token:m[1]});
 d.innerHTML=o?`<div class="auth"><h3>${o.order_no}</h3><p>${new Date(o.created_at).toLocaleDateString()}</p><p>${track(o.status)}</p><hr>${o.items.map(x=>`<p>${esc(x.name)} · ${esc(x.size)} · ${esc(x.color)} × ${x.qty}</p>`).join("")}<h3>${t("total")}: ${tk(o.total)}</h3>${shut()}</div>`:`<p>${B("অর্ডার পাওয়া যায়নি","Order not found")}</p>${shut()}`;openPage()}
@@ -241,7 +242,7 @@ user=res.data.user;d.close();syncFav()}}
 window.addEventListener("hashchange",trackView);
 async function load(){const{data,error}=await sb.from("products").select("*,product_variants(id,size,color,stock)").eq("published",true).order("id");
 if(error)return $("#grid").textContent=t("fail");
-P=data.map(p=>[p.category,p.name_bn,p.name_en,+p.price,+p.sale_price||0,p.color,p.id,p.product_variants,p.image,p.images||[]]);draw()}
+P=data.map(p=>[p.category,p.name_bn,p.name_en,+p.price,+p.sale_price||0,p.color,p.id,p.product_variants,p.image,p.images||[],p.code]);draw()}
 $("#acc").onclick=()=>account();
 async function syncFav(){if(!user)return draw();
 if(favs.length)await sb.from("wishlists").upsert(favs.map(product_id=>({user_id:user.id,product_id})),{onConflict:"user_id,product_id",ignoreDuplicates:true});
