@@ -82,6 +82,7 @@ header{flex-wrap:wrap;gap:5px!important;padding:8px 10px!important}header b{font
 footer .soc img{border-radius:50%;background:#fff}
 #inst{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#18181b;color:#fff;border-bottom:1px solid var(--gold)}#inst[hidden],body.page #inst{display:none}#inst img{width:34px;height:34px;border-radius:8px}#inst span{flex:1;font-size:14px}#inst button{background:var(--gold);color:#111;border:0;border-radius:20px;font-weight:700}
 .contact{line-height:2}.contact a{color:#C9A25A;text-decoration:none}
+.buy{background:#fff!important;color:#111!important}.share{background:none!important;color:var(--tx)!important;border-color:var(--line)!important}.rev{border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}.rev select,.rev input{margin-top:6px}
 </style></head><body>
 <div class="note" id="note"></div>
 <div id="inst" hidden><img alt="" src="/icon-192.png"><span></span><button type="button"></button></div>
@@ -126,6 +127,7 @@ let L="en",cat="all",cart=[];
 const $=s=>document.querySelector(s),t=k=>T[L][k],tk=n=>"৳"+n,nm=p=>p[L=="bn"?1:2],pr=p=>p[4]||p[3];
 const art=p=>p[8]?`<div class="pic"><img style="width:100%;height:100%;object-fit:cover" alt="" src="${sb.storage.from("media").getPublicUrl(p[8]).data.publicUrl}"></div>`:`<div class="pic"><svg viewBox="0 0 100 110"><path fill="${C[p[5]]}" stroke="#858B95" d="${p[0]=="hoodie"?"M34 20Q34 2 50 2T66 20L90 34L97 90L82 93L74 55V104H26V55L18 93L3 90L10 34ZM38 20Q50 40 62 20Q50 10 38 20ZM34 72H66L72 94H28Z":p[0]=="pant"?"M28 5H72L82 105H60L50 40L40 105H18Z":"M32 8Q50 22 68 8L95 28L83 46L74 40V102H26V40L17 46L5 28Z"}"/></svg></div>`;
 const price=p=>`<span class="price">${tk(pr(p))}${p[4]?` <em>-${Math.round((1-p[4]/p[3])*100)}%</em><s>${tk(p[3])}</s>`:""}</span>`;
+let opened=false;
 const left=p=>p[7].reduce((a,v)=>a+v.stock,0);
 const card=(p,i)=>`<div class="item">${p[4]?`<span class="off">${Math.round((1-p[4]/p[3])*100)}% ${B("ছাড়","OFF")}</span>`:""}<button class="card" data-p="${i}">${art(p)}<div>${nm(p)}</div>${price(p)}</button><div class="chips">${[...new Set(p[7].map(v=>v.size))].map(z=>`<button data-z="${z}" ${p[7].some(v=>v.size==z&&v.stock>0)?"":"disabled"}>${z}</button>`).join("")}</div>${left(p)?`<small class="stk">${B("স্টকে আছে","In stock")}: ${left(p)}</small>`:`<small class="stk no">${B("স্টক শেষ · এখন পাওয়া যাচ্ছে না","Out of stock · not available now")}</small>`}<button class="atc" data-a="${i}" ${left(p)?"":"disabled"}>${t("add")}</button>${heart(p[6])}</div>`;
 function draw(){const demo=P.some(p=>!p[8]);$("#sbtn").textContent=L=="bn"?"অনুসন্ধান":"Search";$("#home").textContent="🏠\n"+t("home");$("#acc").textContent="👤\n"+t("acc");$("#fav").textContent="♡\n"+(L=="bn"?"পছন্দ":"Favourite")+" "+favs.filter(id=>P.some(p=>p[6]==id)).length;document.documentElement.lang=L;
@@ -143,7 +145,7 @@ function gallery(p){const l=p[9]?.length?p[9]:p[8]?[p[8]]:[];if(!l.length)return
 return `<div class="gal" onscroll="galmark(this)">${l.map(x=>`<img alt="${nm(p)}" src="${pub(x)}">`).join("")}</div>${l.length>1?`<div class="thumbs">${l.map((x,n)=>`<img alt="${n+1}" class="${n?"":"sel"}" src="${pub(x)}" onclick="galgo(${n})">`).join("")}</div>`:""}`}
 function galgo(n){const g=d.querySelector(".gal");g.scrollTo({left:n*g.clientWidth,behavior:"smooth"})}
 function galmark(g){const n=Math.round(g.scrollLeft/g.clientWidth);d.querySelectorAll(".thumbs img").forEach((t,i)=>t.classList.toggle("sel",i==n))}
-function product(i){tab="home";page=()=>product(i);d.dataset.view="";const p=P[i];const rel=P.map((q,k)=>k).filter(k=>k!=i).sort((x,y)=>(P[y][0]==p[0])-(P[x][0]==p[0]));
+function product(i){history.replaceState(null,"","/p/"+encodeURIComponent(P[i][10]));tab="home";page=()=>product(i);d.dataset.view="";const p=P[i];const rel=P.map((q,k)=>k).filter(k=>k!=i).sort((x,y)=>(P[y][0]==p[0])-(P[x][0]==p[0]));
 d.innerHTML=`<div class="top"><button type="button" onclick="d.close()">← ${L=="bn"?"ফিরে যান":"Back"}</button>${heart(p[6])}</div>${gallery(p)}<h2>${nm(p)}</h2><small style="color:var(--sub)">${B("পণ্য কোড","Product code")}: ${esc(p[10])}</small><br>${price(p)}
 <label>${t("size")}<select id="sz">${opt([...new Set(p[7].map(x=>x.size))])}</select></label><label>${t("color")}<select id="cl">${`<option value="">—</option>`+[...new Set(p[7].map(x=>x.color))].map(c=>`<option value="${c}">${col(c)}</option>`).join("")}</select></label><label>${t("qty")}<input id="n" type="number" min="1" max="20" value="1"></label><p id="err" role="alert"></p><button class="go" id="add">${t("add")}</button><h3>${L=="bn"?"আরও পণ্য":"More products"}</h3><div class="rel">${rel.map(k=>card(P[k],k)).join("")}</div>`;
 $("#add").insertAdjacentHTML("beforebegin",`<p id="avail" class="stk"></p>`);
@@ -152,6 +154,11 @@ $("#avail").className=n?"stk":"stk no";$("#avail").textContent=n?B("স্টক
 for(const o of $("#sz").options)if(o.value&&!p[7].some(v=>v.size==o.value&&v.stock>0))o.disabled=true;
 $("#sz").onchange=()=>{const z=$("#sz").value;for(const o of $("#cl").options)o.disabled=!!o.value&&!p[7].some(v=>(!z||v.size==z)&&v.color==o.value&&v.stock>0);if($("#cl").selectedOptions[0]?.disabled)$("#cl").value="";avail()};
 $("#cl").onchange=avail;$("#sz").onchange();
+$("#add").insertAdjacentHTML("afterend",`<button type="button" class="go buy" id="buy">${B("⚡ এখনই কিনুন","⚡ Buy now")}</button><button type="button" class="go share" id="share">${B("🔗 লিংক শেয়ার করুন","🔗 Share link")}</button><div id="revs"></div>`);
+$("#buy").onclick=()=>{const n=cart.length;$("#add").click();if(cart.length>n)showCart()};
+$("#share").onclick=async()=>{const url=location.origin+"/p/"+encodeURIComponent(p[10]);if(navigator.share)navigator.share({title:nm(p),url}).catch(()=>{});else{await navigator.clipboard?.writeText(url);alert(B("লিংক কপি হয়েছে","Link copied")+"\n"+url)}};
+sb.rpc("product_reviews",{p:p[6]}).then(({data:r})=>{const x=$("#revs");if(!x||!r?.length)return;const av=r.reduce((a,v)=>a+v.rating,0)/r.length;
+x.innerHTML=`<h3>★ ${av.toFixed(1)} · ${r.length} ${B("টি রিভিউ","reviews")}</h3>`+r.map(v=>`<div class="rev"><b class="gold">${"★".repeat(v.rating)}${"☆".repeat(5-v.rating)}</b> ${esc(v.name)}<br>${esc(v.comment)}</div>`).join("")});
 $("#add").onclick=()=>{const s=$("#sz").value,c=$("#cl").value,n=Math.floor(+$("#n").value);if(!s||!c||!(n>=1&&n<=20))return $("#err").textContent=t("pick");const v=p[7].find(x=>x.size==s&&x.color==c);if(!v||v.stock<n)return $("#err").textContent=t("fail");cart.push({i,s,c,n,v:v.id});d.close();draw()};openPage();d.scrollTop=0}
 function showCart(){tab="cartBtn";page=showCart;const sum=cart.reduce((a,c)=>a+pr(P[c.i])*c.n,0);
 d.innerHTML=!cart.length?`<p>${t("empty")}</p>${shut()}`:cart.map((c,k)=>{const p=P[c.i];return `<div class="ci">${art(p)}<div class="cin"><b>${nm(p)}</b><small>${c.s} · ${col(c.c)}</small><span class="gold">${tk(pr(p))}</span><div class="qty"><button data-q="${k}:-1">−</button><span>${c.n}</span><button data-q="${k}:1">+</button></div></div><div class="cir"><button data-r="${k}" aria-label="${t("remove")}">🗑️</button><b>${tk(pr(p)*c.n)}</b></div></div>`}).join("")+
@@ -218,7 +225,8 @@ const POLICY={bn:[["ZONE COVER", "<b>Premium Protection. Trusted Quality. Smart 
 const policy=()=>`<div class="policy"><h3>${L=="bn"?"আমাদের নীতিমালা":"Our policies"}</h3>${POLICY[L].map(x=>`<h4>${x[0]}</h4><p>${x[1]}</p>`).join("")}</div>`;
 async function account(mode="login"){tab="acc";page=()=>account(mode);
 if(user){const{data,error}=await sb.from("orders").select("order_no,status,total,created_at,order_items(product_name,size,color,qty,product_variants(products(name_bn,name_en)))").eq("user_id",user.id).order("created_at",{ascending:false});
-d.innerHTML=`<h3>${t("mine")}</h3>`+(error?t("fail"):data.length?data.map(o=>`<p><b>${o.order_no}</b> <br><b>${B("অবস্থা","Status")}:</b> ${track(o.status)}<br><b>${B("মোট","Total")}:</b> ${tk(o.total)}<br>${new Date(o.created_at).toLocaleDateString()}<br>${o.order_items.map(x=>`${x.product_variants?.products?.[L=="bn"?"name_bn":"name_en"]||x.product_name}, ${x.size}, ${x.color} × ${x.qty}`).join("<br>")}</p>`).join(""):t("none"))+`<button class="go" id="out">${t("logout")}</button>${shut()}`;
+d.innerHTML=`<h3>${t("mine")}</h3>`+(error?t("fail"):data.length?data.map(o=>`<p><b>${o.order_no}</b> <br><b>${B("অবস্থা","Status")}:</b> ${track(o.status)}<br><b>${B("মোট","Total")}:</b> ${tk(o.total)}<br>${new Date(o.created_at).toLocaleDateString()}<br>${o.order_items.map(x=>`${x.product_variants?.products?.[L=="bn"?"name_bn":"name_en"]||x.product_name}, ${x.size}, ${x.color} × ${x.qty}`).join("<br>")}</p>${o.status=="delivered"?`<div data-rev="${o.order_no}"></div>`:""}`).join(""):t("none"))+`<button class="go" id="out">${t("logout")}</button>${shut()}`;
+d.querySelectorAll("[data-rev]").forEach(x=>rate(x.dataset.rev,null,x));
 $("#out").onclick=async()=>{await sb.auth.signOut({scope:"local"});user=null;cart=[];favs=[];keep();d.close();draw()}}
 else authView(mode);
 await extras(mode);openPage()}
@@ -241,7 +249,7 @@ d.innerHTML=`<div id="gslip"><center><img src="${SLOGO}" style="width:220px;back
 <p><b>${B("এই স্লিপ সেভ করুন বা স্ক্রিনশট নিন। অর্ডারের অবস্থা জানতে WhatsApp করুন।","Save this slip or take a screenshot. Message us on WhatsApp for your order status.")}</b></p><button class="go" onclick="printSlip()">🖨️ ${B("স্লিপ সেভ / প্রিন্ট","Save / print slip")}</button><a class="go" style="display:block;text-align:center;border-radius:4px;text-decoration:none" target="_blank" href="https://wa.me/${SHOP_WHATSAPP}?text=${encodeURIComponent("ZONE COVER order "+g.order_no+" status? "+link)}">WhatsApp</a>${shut()}`;openPage()}
 async function trackView(){const m=location.hash.match(/^#track=([0-9a-f-]{36})$/i);if(!m)return;tab="acc";page=trackView;
 const{data:o}=await sb.rpc("track_order",{p_token:m[1]});
-d.innerHTML=o?`<div class="auth"><h3>${o.order_no}</h3><p>${new Date(o.created_at).toLocaleDateString()}</p><p>${track(o.status)}</p><hr>${o.items.map(x=>`<p>${esc(x.name)} · ${esc(x.size)} · ${esc(x.color)} × ${x.qty}</p>`).join("")}<h3>${t("total")}: ${tk(o.total)}</h3>${shut()}</div>`:`<p>${B("অর্ডার পাওয়া যায়নি","Order not found")}</p>${shut()}`;openPage()}
+d.innerHTML=o?`<div class="auth"><h3>${o.order_no}</h3><p>${new Date(o.created_at).toLocaleDateString()}</p><p>${track(o.status)}</p><hr>${o.items.map(x=>`<p>${esc(x.name)} · ${esc(x.size)} · ${esc(x.color)} × ${x.qty}</p>`).join("")}<h3>${t("total")}: ${tk(o.total)}</h3>${o.status=="delivered"?`<div id="trv"></div>`:""}${shut()}</div>`:`<p>${B("অর্ডার পাওয়া যায়নি","Order not found")}</p>${shut()}`;openPage();if($("#trv"))rate(null,m[1],$("#trv"))}
 let googleOn=false;
 fetch(sb.supabaseUrl+"/auth/v1/settings",{headers:{apikey:sb.supabaseKey}}).then(r=>r.json()).then(j=>googleOn=!!j.external?.google).catch(()=>{});
 const GICON=`<svg width="20" height="20" viewBox="0 0 48 48"><path fill="#4285F4" d="M45 24.500c0-1.600-.1-2.800-.4-4H24v7.500h12c-.2 2-1.600 5-4.500 7l6.9 5.300c4.200-3.800 6.600-9.400 6.600-15.800Z"/><path fill="#34A853" d="M24 46c5.900 0 10.9-2 14.5-5.300l-6.9-5.300c-1.900 1.300-4.300 2.200-7.600 2.200-5.700 0-10.6-3.800-12.300-9l-7.1 5.500C8.2 41.3 15.500 46 24 46Z"/><path fill="#FBBC05" d="M11.700 28.600a13 13 0 0 1 0-8.5l-7.100-5.500a22 22 0 0 0 0 19.5Z"/><path fill="#EA4335" d="M24 10.8c4.100 0 6.800 1.800 8.400 3.200l6.1-6C34.800 4.600 29.9 2 24 2 15.500 2 8.2 6.8 4.600 14.100l7.100 5.5c1.7-5.2 6.600-8.8 12.3-8.8Z"/></svg>`;
@@ -266,9 +274,13 @@ else res=await sb.auth.signInWithPassword({email:phone+"@phone.zonecover.invalid
 if(res.error){$("#ok").disabled=false;return err.textContent=t("fail")}
 user=res.data.user;d.close();syncFav()}}
 window.addEventListener("hashchange",trackView);
+async function rate(orderNo,token,box){const{data}=await sb.rpc("reviewable",{p_order:orderNo,p_token:token});if(!box.isConnected||!data)return;
+box.innerHTML=data.map(x=>x.done?`<p>✓ ${esc(x.product)} · ${B("রিভিউ দেওয়া হয়েছে","reviewed")}</p>`:`<div class="rev" data-pid="${x.product_id}"><b>${esc(x.product)}</b><select><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select><input maxlength="500" placeholder="${B("আপনার মতামত লিখুন","Write your review")}"><button type="button" class="go">${B("রিভিউ দিন","Send review")}</button></div>`).join("");
+box.querySelectorAll("[data-pid] button").forEach(b=>b.onclick=async()=>{const e=b.parentNode;b.disabled=true;const{error}=await sb.rpc("add_review",{p_order:orderNo,p_token:token,p_product:+e.dataset.pid,p_rating:+e.querySelector("select").value,p_comment:e.querySelector("input").value});if(error){b.disabled=false;return alert(t("fail"))}rate(orderNo,token,box)})}
 async function load(){const{data,error}=await sb.from("products").select("*,product_variants(id,size,color,stock)").eq("published",true).order("id");
 if(error)return $("#grid").textContent=t("fail");
-P=data.map(p=>[p.category,p.name_bn,p.name_en,+p.price,+p.sale_price||0,p.color,p.id,p.product_variants,p.image,p.images||[],p.code]);draw()}
+P=data.map(p=>[p.category,p.name_bn,p.name_en,+p.price,+p.sale_price||0,p.color,p.id,p.product_variants,p.image,p.images||[],p.code]);draw();
+if(!opened&&location.pathname.startsWith("/p/")){const k=P.findIndex(p=>p[10]==decodeURIComponent(location.pathname.slice(3)));if(k>=0)product(k)}opened=true}
 $("#acc").onclick=()=>account();
 async function syncFav(){if(!user)return draw();
 if(favs.length)await sb.from("wishlists").upsert(favs.map(product_id=>({user_id:user.id,product_id})),{onConflict:"user_id,product_id",ignoreDuplicates:true});
@@ -280,7 +292,7 @@ if(d.open&&d.dataset.view=="fav")showFavs();else{btn.textContent=had?"♡":"♥"
 function showFavs(){tab="fav";page=showFavs;const list=P.map((p,i)=>favs.includes(p[6])?`<div class="row"><button style="flex:1;text-align:left" data-p="${i}">${nm(p)}<br>${price(p)}<br>${p[7].some(v=>v.stock>0)?(L=="bn"?"স্টকে আছে, কার্টে নিন":"In stock, add to cart"):(L=="bn"?"স্টক শেষ":"Out of stock")}</button>${heart(p[6])}</div>`:"").join("");
 d.innerHTML=`<h3>${L=="bn"?"পছন্দের পণ্য":"Favorites"}</h3>${list||(L=="bn"?"এখনো কিছু নেই":"Nothing here yet")}${shut()}`;d.dataset.view="fav";openPage()}
 $("#fav").onclick=showFavs;
-d.addEventListener("close",()=>{d.dataset.view="";document.body.classList.remove("page");tab=document.body.classList.contains("shopv")?"shop":"home";page=null;navbar()});
+d.addEventListener("close",()=>{if(location.pathname.startsWith("/p/"))history.replaceState(null,"","/");d.dataset.view="";document.body.classList.remove("page");tab=document.body.classList.contains("shopv")?"shop":"home";page=null;navbar()});
 sb.auth.getSession().then(r=>{user=r.data.session?.user??null;syncFav();trackView()});
 draw();load();
 </script></body></html>
