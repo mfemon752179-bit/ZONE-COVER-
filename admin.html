@@ -28,7 +28,7 @@ body.menu nav{transform:none;box-shadow:0 0 0 100vmax #0007}nav button{flex:0 0 
 .pk{display:flex;gap:10px;align-items:flex-start;border:1px solid #e3e5e9;border-radius:10px;padding:8px;margin:6px 0}.pk img,.pk .nop{width:84px;height:108px;object-fit:cover;border-radius:8px;background:#e8eaee;display:grid;place-items:center;font-size:32px;flex:none}.pk div{min-width:0}.pk .code{font-size:18px;background:#101C35;color:#fff;border-radius:6px;padding:1px 8px}html,body{overflow-x:hidden}.o{overflow-wrap:anywhere}.row>*{min-width:0}
 </style></head><body>
 <button id="mb" aria-label="Menu" type="button">☰</button><header>ZONE COVER · Admin</header><div id="login"></div><div id="v"></div><nav></nav><div id="print"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/index.min.js"></script>
 <script>
 const sb=supabase.createClient("https://sdivpzyowgisjrjavlnp.supabase.co","sb_publishable_kfR0ZErDCknihu_CYIPRlQ_O_RZR2SN",{auth:{storageKey:"zc-admin",persistSession:true,autoRefreshToken:true}});
 async function shrink(file){const im=await createImageBitmap(file),k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,"image/jpeg",.8))}
@@ -101,9 +101,7 @@ const rows=(p?.product_variants||[]).map(v=>({id:v.id,size:v.size,color:v.color,
 if(!rows.length)rows.push({size:"",color:"",stock:""});
 const drawRows=()=>{$("#vrows").innerHTML=rows.map((r,n)=>`<div class="row"><input data-r="${n}" data-k="size" placeholder="Size" value="${esc(r.size)}"><input data-r="${n}" data-k="color" placeholder="Colour" value="${esc(r.color)}"><input data-r="${n}" data-k="stock" type="number" min="0" placeholder="Pcs" value="${r.stock}"><button class="danger" style="width:44px" data-x="${n}">✕</button></div>${r.barcode?`<small>SKU: ${esc(r.barcode)}</small>`:""}`).join("")};
 $("#vrows").oninput=e=>{const d=e.target.dataset;if(d.k)rows[d.r][d.k]=e.target.value};
-$("#vrows").onclick=async e=>{const q=e.target.dataset.scan;if(q!==undefined){stopScan();if(!("BarcodeDetector" in window))return alert("Camera scan is not supported here. Type the code.");
-try{scanner=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}})}catch(z){return alert("Allow camera permission first")}
-const vid=$("#vid");vid.hidden=false;vid.srcObject=scanner;await vid.play();vid.scrollIntoView();watch(vid,c=>{rows[q].barcode=c.toUpperCase();stopScan();vid.hidden=true;drawRows()});return}
+$("#vrows").onclick=async e=>{const q=e.target.dataset.scan;if(q!==undefined){stopScan();const vid=$("#vid");vid.hidden=false;vid.scrollIntoView();try{await watch(vid,c=>{rows[q].barcode=c.toUpperCase();stopScan();vid.hidden=true;drawRows()})}catch(z){stopScan();vid.hidden=true;alert("Camera/Scanner error: "+(z.message||z))}return}
 const x=e.target.dataset.x;if(x===undefined)return;const r=rows[x];if(r.id&&!confirm("Remove "+r.os+" "+r.oc+"?"))return;if(r.id)gone.push(r.id);rows.splice(+x,1);drawRows()};
 $("#vadd").onclick=()=>{rows.push({size:"",color:"",stock:""});drawRows()};
 $("#vgen").onclick=()=>{const l=i=>$(i).value.split(",").map(x=>x.trim()).filter(Boolean),q=$("#qt").value;for(let i=rows.length;i--;)if(!rows[i].id&&!rows[i].size&&!rows[i].color)rows.splice(i,1);
@@ -130,11 +128,8 @@ go("products")}}
 const receipt=o=>`<div class="slip"><center><img src="${LOGO}" style="width:45mm"><br><b>ZONE COVER · MEN &amp; GENTS COLLECTION</b><br>PHONE: +8801880640276<br>info@zonecovershop.com</center><hr>${esc(o.order_no)} · ${day(o.created_at)}<br>${esc(o.customer_name)} ${esc(o.phone)}<hr>${items(o)}<hr><h3>TOTAL: ${tk(o.total)}</h3><b>PAID (${o.payment_method=="cod"?"CASH":METHOD[o.payment_method]})</b><center><p style="white-space:pre-line">${esc(localStorage.zcfoot||"Thank you for shopping with us! 💛")}</p></center></div><style>@page{margin:2mm}.slip{max-width:72mm!important;border:0!important;padding:0!important;font-size:12px}</style>`;
 let bill=[],scanner=null;
 const bars=()=>document.querySelectorAll("svg[data-code]").forEach(x=>{JsBarcode(x,x.dataset.code,{format:"CODE128",height:60,width:2,margin:8,displayValue:false});x.setAttribute("preserveAspectRatio","none")});
-const FORMATS=["code_128","ean_13","ean_8","upc_a","code_39"];
-async function watch(vid,found){const det=new BarcodeDetector({formats:FORMATS}),mine=scanner;let last="",at=0;
-while(scanner===mine&&mine&&vid.isConnected){const r=await det.detect(vid).catch(()=>[]);if(r[0]&&(r[0].rawValue!=last||Date.now()-at>2500)){last=r[0].rawValue;at=Date.now();navigator.vibrate?.(80);found(last)}await new Promise(z=>setTimeout(z,250))}
-if(scanner===mine)stopScan()}
-function stopScan(){if(scanner){scanner.getTracks().forEach(t=>t.stop());scanner=null}}
+async function watch(vid,found){if(!window.ZXingBrowser?.BrowserMultiFormatReader)throw new Error("ZXing library did not load. Check internet/CDN.");const reader=new ZXingBrowser.BrowserMultiFormatReader();let last="",at=0;scanner=await reader.decodeFromConstraints({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}},vid,(result,err)=>{if(result){const code=result.getText().trim();if(code&&(code!==last||Date.now()-at>2500)){last=code;at=Date.now();navigator.vibrate?.(80);found(code)}}});return scanner}
+function stopScan(){if(scanner){scanner.stop();scanner=null}}
 function printLabels(p){const have=p.product_variants.filter(v=>v.stock>0);if(!have.length)return alert("No stock to label");
 const ans=prompt("Labels for each size and colour. Leave empty to print one per piece in stock.","");if(ans===null)return;let total=0;
 const th=localStorage.zclabel=="thermal",W=+localStorage.zclw||50,H=+localStorage.zclh||30;
@@ -156,9 +151,7 @@ drawBill();drawList();pend();$("#code").focus();$("#find").oninput=drawList;
 const submit=()=>{byCode($("#code").value);$("#code").value="";$("#code").focus()};
 $("#addc").onclick=submit;$("#code").onkeydown=e=>{if(e.key=="Enter")submit()};
 $("#cam").onclick=async()=>{const vid=$("#vid");if(scanner){stopScan();vid.hidden=true;$("#cam").textContent="📷 Scan with camera";return}
-if(!("BarcodeDetector" in window))return alert("Camera scan is not supported here. Type the code or use a scanner machine.");
-try{scanner=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}})}catch(e){return alert("Allow camera permission first")}
-vid.hidden=false;vid.srcObject=scanner;await vid.play();$("#cam").textContent="⏹ Stop camera";watch(vid,c=>byCode(c))};
+vid.hidden=false;$("#cam").textContent="⏹ Stop camera";try{await watch(vid,c=>byCode(c))}catch(e){stopScan();vid.hidden=true;$("#cam").textContent="📷 Scan with camera";alert("Camera/Scanner error: "+(e.message||e))}};
 V.onclick=async e=>{const d=e.target.closest("button")?.dataset;if(!d)return;
 if(d.add){add(all.find(v=>v.id==d.add));$("#pick").hidden=true}
 if(d.less!==undefined){const b=bill[d.less];if(--b.n<1)bill.splice(d.less,1);drawBill()}
